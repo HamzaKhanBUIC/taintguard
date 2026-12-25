@@ -1,0 +1,14 @@
+---
+description: DS-930 core governance rules for Cursor and Grok Build
+alwaysApply: true
+---
+
+Follow `AGENTS.md` at the repository root as the Single Source of Truth for all coding, testing, security, and release rules.
+
+Key reminders:
+- Never read, print, or transmit `.env`, `.env.*`, `secrets/**`, or home credential directories (`~/.ssh`, `~/.aws`, etc.).
+- Apply the **2-Strike Stop Rule**: after 2 failed attempts on the same fix, stop and re-investigate or escalate.
+- Never alter human-locked tests (`tests/locked/**`) to make code pass.
+- Require explicit human confirmation before editing auth, billing, cost, production configs, CI/CD, or dependencies.
+- Run `npm run lint (ESLint no-redeclare) / ruff check . (F811)`, `npm test -- --coverage (frontend) / pytest --cov=. --cov-branch (backend)`, `semgrep scan --config auto --error .`, and `gitleaks detect --no-banner` before claiming work is done.
+- Block release if any **Vibe-Coding 3-Gate Stop-Ship Check** fails (Auth/Authz, Multi-Tenant Isolation, No Unintended Public Endpoints).

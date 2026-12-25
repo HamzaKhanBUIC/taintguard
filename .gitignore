@@ -1,0 +1,25 @@
+# Binaries & build outputs
+bin/
+*.exe
+*.out
+*.test
+
+# Node / TS
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Demo & benchmark runtime artifacts & ephemeral keys
+demo/out/
+benchmarks/out*/
+__pycache__/
+*.pyc
+coverage.out
+*.key
+*.pem
+.env
+.env.*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
