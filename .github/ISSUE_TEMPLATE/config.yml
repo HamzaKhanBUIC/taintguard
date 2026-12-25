@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private Advisory)
+    url: https://github.com/HamzaKhanBUIC/taintguard/security/advisories/new
+    about: Report vulnerabilities privately via GitHub Security Advisories instead of opening a public issue.
+  - name: Architecture & Threat Model (RFC-001)
+    url: https://github.com/HamzaKhanBUIC/taintguard/blob/main/docs/RFC-001.md
+    about: Read TaintGuard's threat model, monotonic lattice design, bit-budgeted declassification, and v0.1 scope.
+  - name: Wire Protocol & AER-1 Receipt Spec (CONTRACT v0.1)
+    url: https://github.com/HamzaKhanBUIC/taintguard/blob/main/docs/CONTRACT_v0.1.md
+    about: Review HTTP sidecar endpoints, canonical rule IDs, and the AER-1 v0.4 Ed25519 receipt specification.

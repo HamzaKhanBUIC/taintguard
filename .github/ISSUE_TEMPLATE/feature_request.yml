@@ -1,0 +1,68 @@
+name: Feature Request
+description: Propose a new capability, integration, policy control, or benchmark improvement for TaintGuard.
+title: "[Feature]: "
+labels:
+  - enhancement
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before proposing a feature, please review the architecture, non-goals, and threat model in [`docs/RFC-001.md`](https://github.com/HamzaKhanBUIC/taintguard/blob/main/docs/RFC-001.md) and [`docs/CONTRACT_v0.1.md`](https://github.com/HamzaKhanBUIC/taintguard/blob/main/docs/CONTRACT_v0.1.md).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Policy Engine & Taint Lattice
+        - Bounded Declassification (quarantine.extract)
+        - Step-Up Approvals & AER-1 Receipts
+        - TypeScript SDK / Agent Framework Integrations
+        - Benchmark Harness & Evaluation
+        - Documentation / Developer Experience
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement & Motivation
+      description: What real-world security or developer-experience gap does this solve?
+      placeholder: Describe the use case, workflow, or failure mode.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design / API Sketch
+      description: Describe the expected behavior, policy.yaml schema, CLI flag, or SDK API.
+    validations:
+      required: true
+
+  - type: textarea
+    id: security
+    attributes:
+      label: Threat Model & Fail-Closed Considerations
+      description: How does this preserve TaintGuard's fail-closed guarantees, authoritative policy registry, and bit-budget bounds?
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you considered.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Alignment Checks
+      options:
+        - label: I checked docs/RFC-001.md to ensure this aligns with TaintGuard's deterministic security scope.
+          required: true
+        - label: I searched existing issues to confirm this has not already been proposed.
+          required: true

@@ -1,0 +1,87 @@
+name: Bug Report
+description: Report a reproducible bug in the Go sidecar, CLI, TypeScript SDK, demo, or benchmark harness.
+title: "[Bug]: "
+labels:
+  - bug
+  - triage
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Security vulnerabilities:** Do **not** submit security bugs in a public issue. Report them privately via [GitHub Security Advisories](https://github.com/HamzaKhanBUIC/taintguard/security/advisories/new).
+        >
+        > **Never paste real API keys, private keys, or customer PII.** Use synthetic fixtures only.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of TaintGuard is affected?
+      options:
+        - Go Sidecar (taintguardd)
+        - Offline CLI (taintguard)
+        - TypeScript SDK (@taintguard/sdk)
+        - 3-Act Demo (demo/)
+        - Benchmark Harness / Colab Notebook (benchmarks/)
+        - Documentation / CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear, concise description of the unexpected behavior.
+      placeholder: Describe what failed or behaved unexpectedly.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal commands, policy.yaml snippet, or request payload to reproduce the issue.
+      placeholder: |
+        1. Run `...`
+        2. Send request / invoke SDK method `...`
+        3. Observe error `...`
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen based on docs/RFC-001.md or docs/CONTRACT_v0.1.md?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs, CLI Output, or AER-1 Receipt
+      description: Paste relevant sanitized output (no real keys or PII).
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Go version, Node.js version, Python version, and release tag or commit SHA.
+      placeholder: "e.g., Ubuntu 24.04 / Go 1.24.2 / Node 24.0.0 / Python 3.12.8 / v0.1.0"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I confirmed this is NOT a security vulnerability (security reports go to GitHub Security Advisories).
+          required: true
+        - label: I removed all real secrets, private keys, API keys, and PII from this report.
+          required: true
+        - label: I searched existing issues to avoid filing a duplicate.
+          required: true
