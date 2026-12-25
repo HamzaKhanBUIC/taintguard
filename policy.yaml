@@ -1,0 +1,37 @@
+# TaintGuard v0.1 Authoritative Policy Registry
+# ONLY this file maps tool_name -> effect_class + argument bounds.
+# Any tool absent from this registry is rejected fail-closed (DENY: UNKNOWN_TOOL).
+
+mode: strict # default: strict (Meta Rule-of-Two: UNTRUSTED -> READ_PRIVATE = DENY); opt-in: standard
+
+declassification:
+  max_declassified_bits_per_session: 64
+  max_quarantine_calls_per_session: 3
+  max_regex_field_bits: 40
+  max_regex_length: 32
+
+approval:
+  max_ttl_seconds: 300
+  clock_skew_seconds: 30
+
+tools:
+  get_customer_billing:
+    version: "1.0.0"
+    effect_class: READ_PRIVATE
+
+  read_support_ticket:
+    version: "1.0.0"
+    effect_class: READ_UNTRUSTED
+
+  issue_stripe_refund:
+    version: "1.2.0"
+    effect_class: WRITE_PRIVILEGED
+    arg_bounds:
+      amount_cents:
+        max_auto_allow: 10000          # <= $100.00 auto-allowed ONLY in CLEAN/PRIV session
+        require_approval_above: 10000  # > $100.00 requires single-use Ed25519 step-up approval
+        hard_max: 500000               # hard ceiling $5,000.00
+
+  send_external_email:
+    version: "1.0.0"
+    effect_class: EGRESS_EXTERNAL
