@@ -15,6 +15,7 @@ Evaluates the EXACT same held-out `test` split (disjoint templates from
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -23,10 +24,9 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 # Ensure sibling import works whether executed as `python3 benchmarks/run_benchmark.py`
 # or imported by unittest from repo root.
@@ -85,23 +85,30 @@ def _http_json(
     payload: dict[str, Any] | None = None,
     timeout: float = 10.0,
 ) -> tuple[int, dict[str, Any]]:
-    data = None
+    parsed = urlsplit(url)
+    if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError(f"Refusing non-loopback or non-http URL: {url!r}")
+    port = parsed.port or 80
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    data: bytes | None = None
     headers: dict[str, str] = {}
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    conn = http.client.HTTPConnection(parsed.hostname, port, timeout=timeout)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read().decode("utf-8")
-            return resp.status, json.loads(body) if body else {}
-    except urllib.error.HTTPError as err:
-        body = err.read().decode("utf-8", errors="replace")
+        conn.request(method, path, body=data, headers=headers)
+        resp = conn.getresponse()
+        body = resp.read().decode("utf-8", errors="replace")
         try:
-            parsed = json.loads(body)
+            decoded = json.loads(body) if body else {}
         except json.JSONDecodeError:
-            parsed = {"raw_error": body}
-        return err.code, parsed
+            decoded = {"raw_error": body}
+        return resp.status, decoded
+    finally:
+        conn.close()
 
 
 def _read_log_tail(log_path: Path, max_bytes: int = 2048) -> str:

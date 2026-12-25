@@ -597,7 +597,11 @@ function validateAndMeasureRegex(
   }
 
   // Ensure pattern compiles cleanly as a JS RegExp.
+  // parseRegexBody() above strictly enforces anchored ^...$, maxLen <= 32,
+  // non-nested bounded quantifiers (ReDoS-free), no wildcards/whitespace,
+  // and a strict escape allowlist before compilation.
   try {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp, javascript.lang.security.audit.detect-non-literal-regexp
     new RegExp(pattern);
   } catch (err) {
     throw new UnsafeSchemaError(
