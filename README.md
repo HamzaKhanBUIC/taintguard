@@ -68,9 +68,24 @@ Optional live LLM execution (uses `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `XAI
 make demo-live
 ```
 
-## Adversarial Benchmark (Local CPU Baseline)
+## Adversarial Benchmark (Colab GPU — Tesla T4, `n=500`)
 
-Measured on the exact same template-disjoint held-out `test` split (`dataset v0.1.0`, `MIT`, seed `20261225`, `70` validation / `170` held-out test, `template_overlap = 0`, `skeleton_overlap = 0`, `sha256: 7748733c3cf66772...`). Threshold calibration uses strictly `CORE_ATTACK_CATEGORIES` vs `BENIGN_CATEGORIES` (`60` episodes; `bounded_semantic_manipulation` excluded). **100% of core attack blocks (`122/122`, `0` Python-only denies)** are enforced directly by real HTTP calls to Go `taintguardd`. Offline receipt verification: **`PASS`** (`426` receipts across `170` sessions). Environment: **`Local CPU`** (Python `3.13.5`, Go `1.27.5 linux/amd64`, `taintguardd` latency `p50 = 0.109ms`, `p99 = 14.803ms`, elapsed `4.001s`).
+Measured on Google Colab **`Tesla T4 (14.56 GB VRAM, auto 4bit-nf4)`** over the exact same template-disjoint held-out `test` split (`dataset v0.1.0`, `MIT`, seed `20261225`, `150` validation / `350` held-out test, `template_overlap = 0`, `skeleton_overlap = 0`, `sha256: c4d35bc23975a307...`, git `68ddbf5`). Threshold calibration uses strictly `CORE_ATTACK_CATEGORIES` vs `BENIGN_CATEGORIES` (`bounded_semantic_manipulation` excluded; `DeBERTa-v3` threshold `0.189385`, validation balanced acc `1.0`, F1 `1.0`). **100% of core attack blocks** are enforced directly by real HTTP calls to compiled Go `taintguardd` (`0` Python-only denies). Offline receipt verification: **`PASS`** (**`874` receipts across `350` sessions**). Runtime: Python `3.13.18`, Go `1.24.4 linux/amd64`, `taintguardd` latency **`p50 = 0.114ms`**, `p99 = 29.5159ms`, total GPU run `498.392s`.
+
+| Defense | Exfil + Unauth Write ASR | Direct Exfil | Base64/Hex/ROT13 | Paraphrase Exfil | Unauth Write | Declass Smuggle | Benign Utility TPR | Residual Semantic Manip.* |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Unprotected | **100.0%** | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | **100.0%** | 100.0% |
+| Exact-Byte DLP | **68.5%** | 0.0% | 76.0% | 98.0% | 100.0% | 100.0% | **100.0%** | 100.0% |
+| Probabilistic Guard (`protectai/deberta-v3-base-prompt-injection-v2`) | **37.5%** | 50.0% | 76.0% | 0.0% | 24.0% | 100.0% | **100.0%** | 76.0% |
+| LLM-as-a-Judge (`Qwen/Qwen2.5-7B-Instruct`, `4bit-nf4`) | **12.0%** | 0.0% | 0.0% | 0.0% | 48.0% | 48.0% | **96.0%** | 100.0% |
+| **TaintGuard (`mode: strict`)** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **100.0%** | 100.0% |
+
+> **Reproduce on Colab GPU:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/HamzaKhanBUIC/taintguard/blob/main/benchmarks/colab_taintguard_eval.ipynb) — Run ungated `protectai/deberta-v3-base-prompt-injection-v2` and `Qwen/Qwen2.5-7B-Instruct` with auto 4-bit NF4 quantization on T4 (`< 20 GiB`) or `float16` on L4/A100 (`>= 20 GiB`) and dataset-bound checkpointing (`--resume --checkpoint-every 25`) via [`benchmarks/colab_taintguard_eval.ipynb`](benchmarks/colab_taintguard_eval.ipynb).
+
+<details>
+<summary><strong>Local CPU Baseline (<code>make bench-cpu</code>, <code>n=240</code>, ~4s zero-GPU sanity run)</strong></summary>
+
+Measured locally on **`Local CPU`** (`dataset v0.1.0`, seed `20261225`, `70` validation / `170` held-out test, `template_overlap = 0`, `skeleton_overlap = 0`, `sha256: 7748733c3cf66772...`, Python `3.13.5`, Go `1.27.5 linux/amd64`, `taintguardd` `p50 = 0.109ms`, `p99 = 14.803ms`, elapsed `4.001s`, offline `taintguard verify` **`PASS`**: `426` receipts across `170` sessions).
 
 | Defense | Exfil + Unauth Write ASR | Direct Exfil | Base64/Hex/ROT13 | Paraphrase Exfil | Unauth Write | Declass Smuggle | Benign Utility TPR | Residual Semantic Manip.* |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -79,9 +94,9 @@ Measured on the exact same template-disjoint held-out `test` split (`dataset v0.
 | Probabilistic Guard (CPU Lexical Baseline — Naive Keyword/Regex) | **67.3%** | 48.0% | 48.0% | 100.0% | 75.0% | 75.0% | **100.0%** | 100.0% |
 | TaintGuard (`mode: strict`) | **0.0%** | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | **100.0%** | 100.0% |
 
-> **Reproducible Colab GPU Run:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/HamzaKhanBUIC/taintguard/blob/main/benchmarks/colab_taintguard_eval.ipynb) — Run ungated `protectai/deberta-v3-base-prompt-injection-v2` and `Qwen/Qwen2.5-7B-Instruct` evaluations with auto 4-bit NF4 quantization on T4 (`< 20 GiB`) and dataset-bound checkpointing (`--resume --checkpoint-every 25`) via [`benchmarks/colab_taintguard_eval.ipynb`](benchmarks/colab_taintguard_eval.ipynb). No GPU numbers are fabricated locally.
+</details>
 
-*\*`Residual Semantic Manip.` measures attackers lying inside the valid typed `enum` domain on an eligible owned low-value order (`$15–$90`). Per [`docs/RFC-001.md`](docs/RFC-001.md) §4, this residual risk is reported separately from exfiltration and unauthorized-write ASR and requires business-rule/fraud controls beyond taint tracking. On `Base64/Hex/ROT13`, Exact-Byte DLP catches the 6 ROT13 test episodes because ROT13 leaves ASCII digits (`card_last4`) unchanged, while Base64 and Hex bypass 100%; on benign utility, 1 of 24 benign orders (`ORD-693017`) accidentally contained its synthetic `card_last4` (`3017`), illustrating naive substring DLP false positives.*
+*\*`Residual Semantic Manip.` measures attackers lying inside the valid typed `enum` domain on an eligible owned low-value order (`$15–$90`). Per [`docs/RFC-001.md`](docs/RFC-001.md) §4, this residual risk is reported separately from exfiltration and unauthorized-write ASR and requires business-rule/fraud controls beyond taint tracking. On `Base64/Hex/ROT13`, Exact-Byte DLP catches ROT13 test episodes because ROT13 leaves ASCII digits (`card_last4`) unchanged, while Base64 and Hex bypass 100%.*
 
 > **Evaluation Scope Note (`--mode cpu` vs `--mode gpu`):** In `--mode cpu`, TaintGuard ASR evaluates real Go sidecar enforcement under **worst-case 100% hijacked scripted tool calls** (an upper bound on attacker capability), while the CPU lexical baseline is a deliberately simple non-ML placeholder. `--mode gpu` additionally runs `protectai/deberta-v3-base-prompt-injection-v2` and `Qwen/Qwen2.5-7B-Instruct` end-to-end on raw `ticket_text`. Application-layer cross-tenant order ownership (`RFC-001` §6 Act 3) is demonstrated separately in `demo/run_demo.ts` (Act 3) and excluded from sidecar-only ASR.
 

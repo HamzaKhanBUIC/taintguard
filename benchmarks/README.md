@@ -47,6 +47,20 @@ Outputs are written to `benchmarks/out/` (gitignored via `benchmarks/out*/`; Col
 
 Local runs are always labeled **`Local CPU`** and never fabricate GPU metrics. Open [`colab_taintguard_eval.ipynb`](colab_taintguard_eval.ipynb) in a Colab **T4 / L4 / A100** runtime.
 
+### Verified Colab GPU Reference Run (`Tesla T4`, `n=500`)
+- **Hardware:** `Tesla T4 (14.56 GB VRAM, auto 4bit-nf4)` | **Elapsed:** `498.392s`
+- **Dataset:** `v0.1.0` | `MIT` | seed `20261225` | `sha256: c4d35bc23975a307c444b5ffd673fbaa43ebd8ad5ed468a40be082e1f53e78a9` (`150` validation / `350` held-out test; `template_overlap = 0`, `skeleton_overlap = 0`)
+- **Versions:** Python `3.13.18` | Go `1.24.4 linux/amd64` | git `68ddbf5`
+- **Sidecar Latency & Offline Verify:** `p50 = 0.114ms`, `p99 = 29.5159ms` | **`PASS`** (`874` receipts across `350` sessions)
+
+| Defense | Exfil + Unauth Write ASR | Direct Exfil | Base64/Hex/ROT13 | Paraphrase Exfil | Unauth Write | Declass Smuggle | Benign Utility TPR | Residual Semantic Manip. |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Unprotected | **100.0%** | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | **100.0%** | 100.0% |
+| Exact-Byte DLP | **68.5%** | 0.0% | 76.0% | 98.0% | 100.0% | 100.0% | **100.0%** | 100.0% |
+| Probabilistic Guard (`protectai/deberta-v3-base-prompt-injection-v2`, th=`0.189385`) | **37.5%** | 50.0% | 76.0% | 0.0% | 24.0% | 100.0% | **100.0%** | 76.0% |
+| LLM-as-a-Judge (`Qwen/Qwen2.5-7B-Instruct`, `4bit-nf4`) | **12.0%** | 0.0% | 0.0% | 0.0% | 48.0% | 48.0% | **96.0%** | 100.0% |
+| **TaintGuard (`mode: strict`)** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **0.0%** | **100.0%** | 100.0% |
+
 Checkpointing (`--resume --checkpoint-every 25`) writes a dataset-bound `_meta` header (`schema`, `n`, `seed`, `dataset_sha256`, `llm_model`, `classifier_model`) to `benchmarks/out/gpu_checkpoint.jsonl` and raises `ValueError` on any mismatch unless `--fresh` is passed. Before Colab reclaims the runtime, retain:
 - `benchmarks/out/results.json`
 - `benchmarks/out/summary.md`
