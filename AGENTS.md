@@ -4,7 +4,7 @@
 
 ## 1. Project Overview
 - **Project**: `taintguard` (v0.1 PoC)
-- **Stack**: Go 1.24+ (`cmd/taintguardd`, `cmd/taintguard`, `internal/**`) + TypeScript / Node 24 (`sdk/ts`, `demo/`)
+- **Stack**: Go 1.24+ (`cmd/taintguardd`, `cmd/taintguard`, `internal/**`) + TypeScript / Node 24 (`sdk/ts`, `demo/`) + Python 3.12+ (`sdk/py`, `benchmarks/`)
 - **Purpose**: Developer-first deterministic runtime security sidecar & SDK for production action-taking AI agents: authoritative `policy.yaml`, monotonic Lethal-Trifecta session taint lattice (`mode: strict` Rule-of-Two default), Shannon bit-budgeted `quarantine.extract()`, single-use argument-bound Ed25519 step-up approvals, and offline-verifiable `AER-1` v0.4 Ed25519 Merkle execution receipts.
 - **Explicit Non-Goals (v0.1)**: NO web dashboard, NO billing, NO multi-tenant SaaS auth UI, NO custom domain, NO IDE/editor hook scanner, NO LLM-as-a-judge guardrail inside the policy engine.
 
@@ -12,6 +12,7 @@
 - **Go Vet & Race Tests**: `go vet ./...` and `go test -race -v ./...`
 - **Go Build**: `go build -o bin/taintguardd ./cmd/taintguardd` and `go build -o bin/taintguard ./cmd/taintguard`
 - **TS SDK Typecheck & Tests**: `cd sdk/ts && npm run typecheck && npm test`
+- **Python SDK Locked Tests (stdlib-only)**: `python3 -m unittest discover -s sdk/py/tests/locked -p 'test_*.py' -v`
 - **3-Act Demo (Offline Zero-API-Key Default)**: `npm run demo` (optional `-- --live` with env API key)
 - **Receipt Verification**: `./bin/taintguard verify demo/out/receipts.jsonl --pubkey demo/out/issuer.pub`
 - Never claim a check passed without running it and reporting real output.
@@ -33,7 +34,7 @@
    - Receipts: `"taintguard-aer1-ed25519-v1\x00" || JCS(receipt_without_signature)`
 
 ## 5. Human-Locked Tests & 2-Strike Stop Rule
-- **DO NOT edit, weaken, delete, or skip locked security tests** (`internal/locked_security_test.go`, `sdk/ts/tests/locked/**`). If one fails, stop and fix the implementation.
+- **DO NOT edit, weaken, delete, or skip locked security tests** (`internal/locked_security_test.go`, `sdk/ts/tests/locked/**`, `sdk/py/tests/locked/**`). If one fails, stop and fix the implementation.
 - **2-Strike Stop Rule**: If the same fix fails twice, STOP and report both attempts + observed facts.
 - **Dependency Minimalism**: Go core uses Go stdlib + `gopkg.in/yaml.v3` ONLY. No unapproved dependencies.
 

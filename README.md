@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![TypeScript](https://img.shields.io/badge/TypeScript-SDK-3178C6?logo=typescript&logoColor=white)](sdk/ts/package.json)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B_SDK-3776AB?logo=python&logoColor=white)](sdk/py/pyproject.toml)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/HamzaKhanBUIC/taintguard/blob/main/benchmarks/colab_taintguard_eval.ipynb)
 
 > Deterministic runtime capability & session-taint enforcement, Shannon bit-budgeted `quarantine.extract()`, single-use Ed25519 step-up approvals, and offline-verifiable `AER-1` v0.4 Merkle execution receipts for production AI agents.
@@ -49,6 +50,19 @@ const guard = new TaintGuard({ sidecarUrl: "http://127.0.0.1:8787", tenantId: "t
 const tools = guard.wrapTools({ get_customer_billing, issue_stripe_refund, send_external_email });
 const claimSchema = zStrict.object({ order_id: zStrict.regexId(/^ORD-[0-9]{6}$/), reason: zStrict.enum(["damaged", "late", "wrong_item", "other"]), wants_refund: zStrict.boolean() });
 const claim = await guard.quarantineExtract(rawTicketText, claimSchema, zeroToolExtractor); // 23/64 bits; zStrict.string() & wildcards rejected
+```
+
+## 5-Line Python SDK Integration
+
+The Python SDK lives in [`sdk/py`](sdk/py) (`taintguard`, 100% stdlib-only, zero runtime dependencies, drop-in for LangGraph / OpenAI Agents SDK — see [`sdk/py/examples/langgraph_refund_agent.py`](sdk/py/examples/langgraph_refund_agent.py)):
+
+```python
+from taintguard import BooleanField, EnumField, RegexIdField, StrictSchema, TaintGuard
+
+guard = TaintGuard("http://127.0.0.1:8787", "tenant_acme", session_id)
+tools = guard.wrap_tools({"get_customer_billing": get_customer_billing, "issue_stripe_refund": issue_stripe_refund, "send_external_email": send_external_email})
+claim_schema = StrictSchema({"order_id": RegexIdField("^ORD-[0-9]{6}$"), "reason": EnumField(("damaged", "late", "wrong_item", "other")), "wants_refund": BooleanField()})
+claim = guard.quarantine_extract(raw_ticket_text, claim_schema, zero_tool_extractor)  # 23/64 bits; free-text strings & wildcards rejected
 ```
 
 ## Quickstart (60-Second 3-Act Attack Demo — Offline, Zero API Keys)
