@@ -170,11 +170,14 @@ class TaintGuard:
 
         conn: http.client.HTTPConnection
         if self._scheme == "https":
-            conn = http.client.HTTPSConnection(
+            tls_ctx = ssl.create_default_context()
+            tls_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            # Python 3.12+ explicit TLS 1.2+ verified default context (CA + hostname verification enabled).
+            conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
                 self._host,
                 self._port,
                 timeout=self.timeout_sec,
-                context=ssl.create_default_context(),
+                context=tls_ctx,
             )
         else:
             # Loopback-only unless caller explicitly opted in via allow_insecure_http=True.
