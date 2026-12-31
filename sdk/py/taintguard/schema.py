@@ -658,9 +658,10 @@ class RegexIdField:
                 f"Field {name!r} must be a string matching {self.pattern!r}"
             )
         assert self.max_length is not None
-        if len(val) > self.max_length:
+        byte_len = len(val.encode("utf-8"))
+        if byte_len > self.max_length:
             raise UnsafeSchemaError(
-                f"Field {name!r} length {len(val)} exceeds max_length {self.max_length}"
+                f"Field {name!r} UTF-8 byte length {byte_len} exceeds max_length {self.max_length}"
             )
         if any(_is_whitespace_char(ch) for ch in val):
             raise UnsafeSchemaError(f"Field {name!r} value must not contain whitespace")

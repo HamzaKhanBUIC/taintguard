@@ -408,6 +408,13 @@ class LockedSchemaSecurityTests(unittest.TestCase):
         with self.assertRaises(UnsafeSchemaError):
             schema.validate({"qty": 1, "purchase_date": "\u0662\u0660\u0662\u0666-01-01"})
 
+    def test_regex_id_enforces_utf8_byte_length_parity_with_go(self) -> None:
+        # "é" is 1 char but 2 UTF-8 bytes; max_length=2 accepts 1 char (2 bytes) and rejects 2 chars (4 bytes).
+        field = RegexIdField("^é{1,2}$", max_length=2)
+        self.assertEqual(field.validate_value("tag", "é"), "é")
+        with self.assertRaises(UnsafeSchemaError):
+            field.validate_value("tag", "éé")
+
 
 class LockedClientProtocolTests(unittest.TestCase):
     def test_url_scheme_and_loopback_validation(self) -> None:
@@ -434,6 +441,72 @@ class LockedClientProtocolTests(unittest.TestCase):
                     allow_insecure_http=allow_http,
                 )
                 self.assertEqual(guard.sidecar_url, valid_url)
+
+    def test_timeout_sec_rejects_non_finite_non_positive_bool_and_none(self) -> None:
+        for bad_timeout in (None, True, False, 0, -1, -0.5, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(timeout_sec=bad_timeout):
+                with self.assertRaises(ValueError):
+                    TaintGuard(
+                        "http://127.0.0.1:8787",
+                        "tenant_acme",
+                        "sess_bad_timeout",
+                        timeout_sec=bad_timeout,  # type: ignore[arg-type]
+                    )
+
+    def test_quarantine_rejects_malformed_declassify_allow_metadata(self) -> None:
+        schema = StrictSchema({"wants_refund": BooleanField()})
+        bad_responses: list[dict[str, Any]] = [
+            {"decision": "ALLOW", "rule_id": "DECLASSIFY_ALLOW"},
+            {
+                "decision": "ALLOW",
+                "rule_id": "DECLASSIFY_ALLOW",
+                "bits_charged": True,
+                "session_bits_total": 1,
+                "session_calls_total": 1,
+                "schema_hash": "sha256:" + ("0" * 64),
+            },
+            {
+                "decision": "ALLOW",
+                "rule_id": "DECLASSIFY_ALLOW",
+                "bits_charged": 1,
+                "session_bits_total": -1,
+                "session_calls_total": 1,
+                "schema_hash": "sha256:" + ("0" * 64),
+            },
+            {
+                "decision": "ALLOW",
+                "rule_id": "DECLASSIFY_ALLOW",
+                "bits_charged": 1,
+                "session_bits_total": 1,
+                "session_calls_total": 1,
+                "schema_hash": "",
+            },
+        ]
+        for idx, resp_obj in enumerate(bad_responses):
+            with self.subTest(case=idx, resp=resp_obj):
+                payload = json.dumps(resp_obj).encode("utf-8")
+
+                def _handler(_path: str, _body: dict[str, Any], req: BaseHTTPRequestHandler) -> None:
+                    req.send_response(200)
+                    req.send_header("Content-Type", "application/json")
+                    req.send_header("Content-Length", str(len(payload)))
+                    req.end_headers()
+                    req.wfile.write(payload)
+
+                server, url = _start_stub_server(_handler)
+                try:
+                    guard = TaintGuard(url, "tenant_acme", f"sess_bad_meta_{idx}")
+                    with self.assertRaises(TaintGuardDeniedError) as ctx:
+                        guard.quarantine_extract_with_meta(
+                            "ticket",
+                            schema,
+                            lambda _b, _s: {"wants_refund": True},
+                        )
+                    self.assertEqual(ctx.exception.decision, "DENY")
+                    self.assertEqual(ctx.exception.rule_id, "INVALID_SIDECAR_RESPONSE")
+                finally:
+                    server.shutdown()
+                    server.server_close()
 
     def test_wire_payload_never_contains_effect_class_and_two_phase_order(self) -> None:
         seen: list[tuple[str, dict[str, Any]]] = []

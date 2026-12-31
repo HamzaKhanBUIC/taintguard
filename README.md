@@ -54,7 +54,7 @@ const claim = await guard.quarantineExtract(rawTicketText, claimSchema, zeroTool
 
 ## 5-Line Python SDK Integration
 
-The Python SDK lives in [`sdk/py`](sdk/py) (`taintguard`, 100% stdlib-only, zero runtime dependencies, drop-in for LangGraph / OpenAI Agents SDK — see [`sdk/py/examples/langgraph_refund_agent.py`](sdk/py/examples/langgraph_refund_agent.py)):
+The Python SDK lives in [`sdk/py`](sdk/py) (`taintguard`, 100% stdlib-only, zero runtime dependencies; import with `PYTHONPATH=sdk/py` or `pip install -e sdk/py`). Wrapped tools take a single `dict` argument (`fn(args: dict)`), which you can pass through LangGraph / OpenAI Agents SDK tool adapters — see [`sdk/py/examples/langgraph_refund_agent.py`](sdk/py/examples/langgraph_refund_agent.py):
 
 ```python
 from taintguard import BooleanField, EnumField, RegexIdField, StrictSchema, TaintGuard
@@ -71,7 +71,7 @@ Install JS dev dependencies once (`(cd sdk/ts && npm ci) && (cd demo && npm ci)`
 
 ```bash
 make demo        # Runs Act 1 (exploited), Act 2 (<2ms block), Act 3 (safe autonomy + replay block) + offline verify
-make test        # Runs locked Go race tests + TypeScript SDK security tests + locked benchmark tests
+make test        # Runs locked Go race tests + TypeScript SDK + Python SDK + benchmark locked tests
 make bench-cpu   # Runs 240-episode Local CPU Baseline against real compiled taintguardd + taintguard verify
 make verify      # Re-runs offline AER-1 Ed25519 Merkle verification via ./bin/taintguard verify
 ```

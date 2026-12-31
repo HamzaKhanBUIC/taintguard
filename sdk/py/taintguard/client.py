@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import json
+import math
 import ssl
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -112,11 +113,20 @@ class TaintGuard:
         _default_approval_token: dict[str, Any] | None = None,
     ) -> None:
         scheme, host, port, base_path = _parse_sidecar_url(sidecar_url, allow_insecure_http)
+        if (
+            isinstance(timeout_sec, bool)
+            or not isinstance(timeout_sec, (int, float))
+            or not math.isfinite(timeout_sec)
+            or timeout_sec <= 0
+        ):
+            raise ValueError(
+                f"timeout_sec must be a finite positive number, got {timeout_sec!r}"
+            )
         self.sidecar_url = sidecar_url.rstrip("/")
         self.tenant_id = tenant_id
         self.session_id = session_id
         self.model = model if model is not None else ModelInfo(name="mock-llm", version="v0.1")
-        self.timeout_sec = timeout_sec
+        self.timeout_sec = float(timeout_sec)
         self.allow_insecure_http = allow_insecure_http
 
         self._scheme = scheme

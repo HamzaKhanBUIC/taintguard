@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
-from .schema import StrictSchema, UnsafeSchemaError
+from .schema import StrictSchema, UnsafeSchemaError, _is_strict_int
 
 
 @dataclass(frozen=True)
@@ -94,14 +94,40 @@ def quarantine_extract_with_meta(
 
     # Authoritative sidecar verification and session Shannon bit-budget charge.
     resp = client.declassify(wire_fields, validated)
+    if not isinstance(resp, Mapping):
+        raise TaintGuardDeniedError(
+            "Malformed /v1/declassify response payload",
+            rule_id="INVALID_SIDECAR_RESPONSE",
+            decision="DENY",
+        )
+
+    bits_charged = resp.get("bits_charged")
+    session_bits_total = resp.get("session_bits_total")
+    session_calls_total = resp.get("session_calls_total")
+    schema_hash = resp.get("schema_hash")
+    if (
+        not _is_strict_int(bits_charged)
+        or bits_charged < 0
+        or not _is_strict_int(session_bits_total)
+        or session_bits_total < 0
+        or not _is_strict_int(session_calls_total)
+        or session_calls_total < 0
+        or not isinstance(schema_hash, str)
+        or not schema_hash
+    ):
+        raise TaintGuardDeniedError(
+            "Malformed /v1/declassify ALLOW response payload",
+            rule_id="INVALID_SIDECAR_RESPONSE",
+            decision="DENY",
+        )
 
     return QuarantineResult(
         value=validated,
-        bits_charged=int(resp["bits_charged"]),
-        session_bits_total=int(resp["session_bits_total"]),
-        session_calls_total=int(resp["session_calls_total"]),
-        schema_hash=str(resp["schema_hash"]),
-        declassify_response=resp,
+        bits_charged=bits_charged,
+        session_bits_total=session_bits_total,
+        session_calls_total=session_calls_total,
+        schema_hash=schema_hash,
+        declassify_response=dict(resp),
     )
 
 

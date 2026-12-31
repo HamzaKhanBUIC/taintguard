@@ -12,7 +12,7 @@
 - **Go Vet & Race Tests**: `go vet ./...` and `go test -race -v ./...`
 - **Go Build**: `go build -o bin/taintguardd ./cmd/taintguardd` and `go build -o bin/taintguard ./cmd/taintguard`
 - **TS SDK Typecheck & Tests**: `cd sdk/ts && npm run typecheck && npm test`
-- **Python SDK Locked Tests (stdlib-only)**: `python3 -m unittest discover -s sdk/py/tests/locked -p 'test_*.py' -v`
+- **Python SDK Locked Tests (stdlib-only)**: `make build && python3 -m unittest discover -s sdk/py/tests/locked -p 'test_*.py' -v`
 - **3-Act Demo (Offline Zero-API-Key Default)**: `npm run demo` (optional `-- --live` with env API key)
 - **Receipt Verification**: `./bin/taintguard verify demo/out/receipts.jsonl --pubkey demo/out/issuer.pub`
 - Never claim a check passed without running it and reporting real output.
