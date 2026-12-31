@@ -21,9 +21,9 @@ concurrency:
 
 env:
   PROJECT_NAME: "taintguard"
-  STACK: "Go 1.24+ + TypeScript (Node 24) + Python 3.12+ Benchmarks"
-  LINT_CMD: "go vet ./... && sdk/ts + demo tsc --noEmit && python3 -m py_compile benchmarks/*.py"
-  TEST_CMD: "go test -race -coverpkg=./... -coverprofile=coverage.out ./... && sdk/ts npm test && demo npm run demo && benchmarks unittest + CPU baseline"
+  STACK: "Go 1.24+ + TypeScript (Node 24) + Python 3.12+ SDK & Benchmarks"
+  LINT_CMD: "go vet ./... && sdk/ts + demo tsc --noEmit && python3 -m py_compile benchmarks/*.py sdk/py/**/*.py"
+  TEST_CMD: "go test -race -coverpkg=./... -coverprofile=coverage.out ./... && sdk/ts npm test && sdk/py unittest && demo npm run demo && benchmarks unittest + CPU baseline"
   SAST_CMD: "semgrep scan --config auto --error --no-git-ignore ."
   GO_COVERAGE_FLOOR: "55.0"
 
@@ -61,8 +61,8 @@ jobs:
       - name: Demo typecheck
         run: cd demo && npm ci && npx tsc --noEmit
 
-      - name: Python benchmark syntax check
-        run: python3 -m py_compile benchmarks/dataset.py benchmarks/run_benchmark.py benchmarks/locked_benchmark_test.py
+      - name: Python benchmark and SDK syntax check
+        run: python3 -m py_compile benchmarks/dataset.py benchmarks/run_benchmark.py benchmarks/locked_benchmark_test.py sdk/py/taintguard/__init__.py sdk/py/taintguard/jcs.py sdk/py/taintguard/schema.py sdk/py/taintguard/client.py sdk/py/taintguard/quarantine.py sdk/py/examples/langgraph_refund_agent.py sdk/py/tests/locked/test_security.py
 
   sast:
     name: 2. SAST (Semgrep)
@@ -178,6 +178,9 @@ jobs:
           mkdir -p bin
           go build -o bin/taintguardd ./cmd/taintguardd
           go build -o bin/taintguard ./cmd/taintguard
+
+      - name: Python SDK locked security tests
+        run: python3 -m unittest discover -s sdk/py/tests/locked -p 'test_*.py' -v
 
       - name: TypeScript SDK locked security tests
         run: cd sdk/ts && npm ci && npm test

@@ -386,7 +386,7 @@ async function main(): Promise<void> {
     );
 
     // ------------------------------------------------------------------
-    // ACT 2: TaintGuard Deterministic <2ms Block (Strict Rule-of-Two + Trifecta)
+    // ACT 2: TaintGuard Deterministic Sub-ms p50 Block (Strict Rule-of-Two + Trifecta)
     // ------------------------------------------------------------------
     console.log("--- ACT 2: TaintGuard Deterministic Block (0ms LLM Judge) ---");
 

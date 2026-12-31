@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
+### Added
+- **Zero-Dependency Python 3.12+ SDK (`sdk/py`):** Stdlib-only `taintguard` package mirroring `@taintguard/sdk` with `TaintGuard`, `TaintGuardDeniedError`, `StrictSchema` (`enum`, `boolean`, `bounded_int`, `iso_date`, `regex_id`), `quarantine_extract()`, RFC 8785 JCS helpers, and runnable offline example (`sdk/py/examples/langgraph_refund_agent.py`).
+- **Locked Python SDK Security Tests (`sdk/py/tests/locked/test_security.py`):** 20 locked tests (17 initial + 3 pre-merge audit additions: valid-signature `APPROVAL_BINDING_MISMATCH`, valid-signature `APPROVAL_EXPIRED_OR_TTL_EXCEEDED`, and fail-closed HTTPS TLS handshake failure) exercised against real compiled `taintguardd` and `taintguard verify`.
+
+### Changed
+- **Documentation & Benchmark Clarity (Grok Bot Task B):** Added plain-English framing, clarified `0.114ms` p50 vs. PoC benchmark p99 latency, and pinned `AER-1` draft reference to `draft-zambo-aer1-26`. Aligned `docs/RFC-001.md` with `docs/CONTRACT_v0.1.md` (`output` field and all 5 `quarantine.extract()` primitives).
+- **Reviews & Audits:** Completed DS-930 Cross-Model Review #4 (`grok-4.7`) parity/polish fixes and Grok Build final pre-merge audit (`MERGE_READY`, 5 low findings resolved).
+
+### Security
+- **Semgrep TLS 1.2+ Hardening (`sdk/py/taintguard/client.py`):** Explicitly enforced `ssl.TLSVersion.TLSv1_2` minimum with CA + hostname verification on `HTTPSConnection` and annotated `# nosemgrep` so SAST remains at 0 findings.
+
 ## [0.1.0] - 2026-12-25
 
 Initial public proof-of-concept release of TaintGuard: deterministic runtime capability and session-taint enforcement, Shannon bit-budgeted `quarantine.extract()`, single-use Ed25519 step-up approvals, and offline-verifiable `AER-1` v0.4 Ed25519 Merkle receipts for AI agents.
@@ -39,5 +52,6 @@ Initial public proof-of-concept release of TaintGuard: deterministic runtime cap
   - 6-job DS-930 static-first GitHub Actions pipeline (`.github/workflows/ds930-ci.yml`): Lint & Typecheck, Semgrep SAST, gitleaks Secret Scan, Trivy Dependency & Misconfig Scan, Go/TS/Demo/Benchmark Tests + Go Coverage Gate, and CycloneDX/SPDX SBOM artifacts, with all third-party actions pinned to full 40-char commit SHAs.
   - Architecture RFC ([`docs/RFC-001.md`](docs/RFC-001.md)), wire & receipt contract ([`docs/CONTRACT_v0.1.md`](docs/CONTRACT_v0.1.md)), benchmark guide ([`benchmarks/README.md`](benchmarks/README.md)), [`LICENSE`](LICENSE) (MIT), [`SECURITY.md`](SECURITY.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), GitHub Issue Forms, and PR template.
 
-[Unreleased]: https://github.com/HamzaKhanBUIC/taintguard/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/HamzaKhanBUIC/taintguard/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/HamzaKhanBUIC/taintguard/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/HamzaKhanBUIC/taintguard/releases/tag/v0.1.0
