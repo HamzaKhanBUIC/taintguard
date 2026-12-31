@@ -1,4 +1,4 @@
-# TaintGuard (`v0.1.0`)
+# TaintGuard (`v0.1.1`)
 
 [![DS-930 CI](https://github.com/HamzaKhanBUIC/taintguard/actions/workflows/ds930-ci.yml/badge.svg)](https://github.com/HamzaKhanBUIC/taintguard/actions/workflows/ds930-ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

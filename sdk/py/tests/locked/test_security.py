@@ -14,12 +14,14 @@ import json
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -628,6 +630,62 @@ class LockedClientProtocolTests(unittest.TestCase):
 
         self.assertEqual(tool_calls, 0)
 
+    def test_fail_closed_https_tls_failure_denies_without_executing_tool(self) -> None:
+        tool_calls = 0
+
+        def sensitive_tool(_args: dict[str, Any]) -> dict[str, bool]:
+            nonlocal tool_calls
+            tool_calls += 1
+            return {"ok": True}
+
+        # Local loopback listener speaking plain HTTP (not TLS) forces a real
+        # TLS 1.2+ handshake failure inside client.py's ssl.create_default_context()
+        # path with zero external network calls.
+        stop_event = threading.Event()
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(4)
+        srv.settimeout(0.2)
+        port = int(srv.getsockname()[1])
+
+        def _non_tls_responder() -> None:
+            while not stop_event.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    conn.settimeout(1.0)
+                    try:
+                        conn.recv(4096)
+                        conn.sendall(b"HTTP/1.0 400 Bad Request\r\n\r\n")
+                        conn.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+
+        thread = threading.Thread(target=_non_tls_responder, daemon=True)
+        thread.start()
+        try:
+            guard = TaintGuard(
+                f"https://127.0.0.1:{port}",
+                "tenant_acme",
+                "sess_tls_fail",
+                timeout_sec=2.0,
+            )
+            wrapped = guard.wrap_tool("issue_stripe_refund", sensitive_tool)
+            with self.assertRaises(TaintGuardDeniedError) as ctx:
+                wrapped({"order_id": "ORD-104822"})
+            self.assertEqual(ctx.exception.decision, "DENY")
+            self.assertEqual(ctx.exception.rule_id, "SIDECAR_UNREACHABLE")
+            self.assertIsInstance(ctx.exception.__cause__, ssl.SSLError)
+            self.assertEqual(tool_calls, 0)
+        finally:
+            stop_event.set()
+            srv.close()
+            thread.join(timeout=2.0)
+
     def test_tool_exception_commits_error_and_failed_commit_raises_exception_group(self) -> None:
         commits: list[dict[str, Any]] = []
         fail_commit = False
@@ -968,6 +1026,77 @@ class LockedRealSidecarIntegrationTests(unittest.TestCase):
         self.assertEqual(ctx_replay.exception.decision, "DENY")
         self.assertEqual(ctx_replay.exception.rule_id, "NONCE_ALREADY_CONSUMED")
         self.assertEqual(exec_count, 1)
+
+        verify = self.fixture.verify_receipts()
+        self.assertEqual(verify.returncode, 0, msg=verify.stderr)
+        self.assertIn("PASS:", verify.stdout)
+
+    def test_step_up_approval_binding_mismatch_with_valid_sig(self) -> None:
+        session_id = "sess_stepup_mismatch_py"
+        approved_args = {"order_id": "ORD-104901", "amount_cents": 50000, "customer_id": "cust_alice"}
+        tampered_args = {"order_id": "ORD-104901", "amount_cents": 50001, "customer_id": "cust_alice"}
+        guard = TaintGuard(self.fixture.url, "tenant_acme", session_id)
+        exec_count = 0
+
+        def refund_tool(a: dict[str, Any]) -> dict[str, Any]:
+            nonlocal exec_count
+            exec_count += 1
+            return {"refund_id": f"re_mismatch_{exec_count}", "amount_cents": a["amount_cents"]}
+
+        token = self.fixture.sign_approval(
+            tenant_id="tenant_acme",
+            session_id=session_id,
+            tool_name="issue_stripe_refund",
+            tool_version="1.2.0",
+            args=approved_args,
+        )
+
+        # Valid Ed25519 signature over different args MUST fail closed without burning nonce.
+        with self.assertRaises(TaintGuardDeniedError) as ctx_mismatch:
+            guard.with_approval(token).wrap_tool("issue_stripe_refund", refund_tool)(tampered_args)
+        self.assertEqual(ctx_mismatch.exception.decision, "DENY")
+        self.assertEqual(ctx_mismatch.exception.rule_id, "APPROVAL_BINDING_MISMATCH")
+        self.assertEqual(exec_count, 0)
+
+        # Nonce remained unburned, so exact approved_args succeeds once.
+        out = guard.with_approval(token).wrap_tool("issue_stripe_refund", refund_tool)(approved_args)
+        self.assertEqual(out, {"refund_id": "re_mismatch_1", "amount_cents": 50000})
+        self.assertEqual(exec_count, 1)
+
+        verify = self.fixture.verify_receipts()
+        self.assertEqual(verify.returncode, 0, msg=verify.stderr)
+        self.assertIn("PASS:", verify.stdout)
+
+    def test_step_up_approval_expired_token_with_valid_sig(self) -> None:
+        session_id = "sess_stepup_expired_py"
+        args = {"order_id": "ORD-104902", "amount_cents": 50000, "customer_id": "cust_alice"}
+        guard = TaintGuard(self.fixture.url, "tenant_acme", session_id)
+        exec_count = 0
+
+        def refund_tool(a: dict[str, Any]) -> dict[str, Any]:
+            nonlocal exec_count
+            exec_count += 1
+            return {"refund_id": f"re_expired_{exec_count}", "amount_cents": a["amount_cents"]}
+
+        # Sign a valid Ed25519 token with minimum TTL=1s, then wait past expires_at.
+        token = self.fixture.sign_approval(
+            tenant_id="tenant_acme",
+            session_id=session_id,
+            tool_name="issue_stripe_refund",
+            tool_version="1.2.0",
+            args=args,
+            ttl=1,
+        )
+        expires_at = datetime.fromisoformat(token["payload"]["expires_at"].replace("Z", "+00:00"))
+        while datetime.now(timezone.utc) <= expires_at:
+            time.sleep(0.05)
+        time.sleep(0.15)
+
+        with self.assertRaises(TaintGuardDeniedError) as ctx_exp:
+            guard.with_approval(token).wrap_tool("issue_stripe_refund", refund_tool)(args)
+        self.assertEqual(ctx_exp.exception.decision, "DENY")
+        self.assertEqual(ctx_exp.exception.rule_id, "APPROVAL_EXPIRED_OR_TTL_EXCEEDED")
+        self.assertEqual(exec_count, 0)
 
         verify = self.fixture.verify_receipts()
         self.assertEqual(verify.returncode, 0, msg=verify.stderr)
