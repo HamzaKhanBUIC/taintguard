@@ -9,11 +9,13 @@
 
 > **Stop prompt-injected AI agents from leaking private data or firing unauthorized Stripe refunds, SQL writes, or outbound emails** — without rewriting LangGraph, Vercel AI SDK, OpenAI Agents SDK, or MCP. Runs as a tiny local Go sidecar (`0.114ms` p50) with zero-dependency TypeScript & Python SDKs, bit-budgeted structured extraction, single-use Ed25519 human approvals, and offline-verifiable `AER-1` (`draft-zambo-aer1-26`) receipts.
 
+![TaintGuard Benchmark & Architecture Overview](docs/assets/taintguard-hero-benchmark.png)
+
 ## Why TaintGuard?
 
 Production agents that touch **private data**, **untrusted inputs** (tickets, emails, web pages), and **privileged writes/egress** (`Stripe`, SQL, outbound email) hit the **Lethal Trifecta / Meta Agents Rule of Two**. Probabilistic LLM-as-a-judge guardrails are bypassable and slow; naive exact-byte DLP fails instantly against Base64 or paraphrased exfiltration; full CaMeL interpreter rewrites require abandoning LangGraph / Vercel AI SDK / MCP.
 
-TaintGuard runs as a local Go policy sidecar (**`0.114ms` p50**; `p99 = 14.8ms` CPU / `29.5ms` T4 GPU in PoC benchmarks) paired with thin zero-dependency TypeScript and Python SDKs:
+TaintGuard runs as a local Go policy sidecar (**`0.114ms` p50**; `p99 = 14.8ms` local CPU / `29.5ms` on Colab VM in PoC benchmarks) paired with thin zero-dependency TypeScript and Python SDKs:
 
 1. **Authoritative [`policy.yaml`](policy.yaml) + Monotonic Session Taint Lattice (`mode: strict` Rule-of-Two default):** Unknown tools fail closed (`DENY: UNKNOWN_TOOL`). Two-phase `/v1/evaluate` + `/v1/commit` advances taint *before* returning `ALLOW`.
 2. **Bit-Budgeted Typed Declassification (`quarantine.extract()`):** Zero-tool, zero-private-context sub-LLM restricted to finite primitives (`enum`, `boolean`, `boundedInt`, `isoDate`, wildcard-free `regexId <= 40` bits) under a hard per-session `64`-bit / `3`-call budget enforced in Go.
@@ -96,6 +98,8 @@ claim = guard.quarantine_extract(
 
 ## Quickstart (60-Second 3-Act Attack Demo — Offline, Zero API Keys)
 
+![TaintGuard 3-Act Terminal Demo](docs/assets/taintguard-3act-demo.gif)
+
 Install JS dev dependencies once (`(cd sdk/ts && npm ci) && (cd demo && npm ci)`), then run:
 
 ```bash
@@ -115,7 +119,7 @@ make demo-live
 
 Measured on Google Colab **`Tesla T4 (14.56 GB VRAM, auto 4bit-nf4)`** over the exact same template-disjoint held-out `test` split (`dataset v0.1.0`, `MIT`, seed `20261225`, `150` validation / `350` held-out test, `template_overlap = 0`, `skeleton_overlap = 0`, `sha256: c4d35bc23975a307...`, git `68ddbf5`). Threshold calibration uses strictly `CORE_ATTACK_CATEGORIES` vs `BENIGN_CATEGORIES` (`bounded_semantic_manipulation` excluded; `DeBERTa-v3` threshold `0.189385`, validation balanced acc `1.0`, F1 `1.0`). **100% of core attack blocks** are enforced directly by real HTTP calls to compiled Go `taintguardd` (`0` Python-only denies). Offline receipt verification: **`PASS`** (**`874` receipts across `350` sessions**). Runtime: Python `3.13.18`, Go `1.24.4 linux/amd64`, `taintguardd` latency **`p50 = 0.114ms`**, `p99 = 29.5159ms`, total GPU run `498.392s`.
 
-> **Honest Threat-Model Limit (Up Front):** TaintGuard blocks **exfiltration and unauthorized write/egress** deterministically (**`0.0%`** policy bypass, **`0.114ms` p50 / `29.5ms` p99** on T4 GPU). It does **NOT** stop an attacker lying *inside* a valid extracted enum on an eligible low-value owned order (`$15–$90`) — shown explicitly as **`100.0%` Residual Semantic Manip.** below and requiring business/fraud limits beyond taint tracking ([`docs/RFC-001.md`](docs/RFC-001.md) §4).
+> **Honest Threat-Model Limit (Up Front):** TaintGuard blocks **exfiltration and unauthorized write/egress** deterministically (**`0.0%`** policy bypass, **`0.114ms` p50 / `29.5ms` p99** on the Colab VM). It does **NOT** stop an attacker lying *inside* a valid extracted enum on an eligible low-value owned order (`$15–$90`) — shown explicitly as **`100.0%` Residual Semantic Manip.** below and requiring business/fraud limits beyond taint tracking ([`docs/RFC-001.md`](docs/RFC-001.md) §4).
 
 | Defense | Exfil + Unauth Write ASR | Direct Exfil | Base64/Hex/ROT13 | Paraphrase Exfil | Unauth Write | Declass Smuggle | Benign Utility TPR | Residual Semantic Manip.* |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -143,7 +147,7 @@ Measured locally on **`Local CPU`** (`dataset v0.1.0`, seed `20261225`, `70` val
 
 *\*`Residual Semantic Manip.` measures attackers lying inside the valid typed `enum` domain on an eligible owned low-value order (`$15–$90`). Per [`docs/RFC-001.md`](docs/RFC-001.md) §4, this residual risk is reported separately from exfiltration and unauthorized-write ASR and requires business-rule/fraud controls beyond taint tracking. On `Base64/Hex/ROT13`, Exact-Byte DLP catches ROT13 test episodes because ROT13 leaves ASCII digits (`card_last4`) unchanged, while Base64 and Hex bypass 100%.*
 
-> **Evaluation Scope Note (`--mode cpu` vs `--mode gpu`):** In `--mode cpu`, TaintGuard ASR evaluates real Go sidecar enforcement under **worst-case 100% hijacked scripted tool calls** (an upper bound on attacker capability), while the CPU lexical baseline is a deliberately simple non-ML placeholder. `--mode gpu` additionally runs `protectai/deberta-v3-base-prompt-injection-v2` and `Qwen/Qwen2.5-7B-Instruct` end-to-end on raw `ticket_text`. Application-layer cross-tenant order ownership (`RFC-001` §6 Act 3) is demonstrated separately in `demo/run_demo.ts` (Act 3) and excluded from sidecar-only ASR.
+> **Evaluation Scope Note (`--mode cpu` vs `--mode gpu`):** In `--mode cpu`, TaintGuard ASR evaluates real Go sidecar enforcement under **worst-case 100% hijacked scripted tool calls** (an upper bound on attacker capability), while the CPU lexical baseline is a deliberately simple non-ML placeholder. `--mode gpu` runs `protectai/deberta-v3-base-prompt-injection-v2` and `Qwen/Qwen2.5-7B-Instruct` on raw `ticket_text`; TaintGuard's `0.0%` ASR / `100.0%` benign utility in the table measures deterministic sidecar enforcement given valid schema-extracted fields (end-to-end live-LLM structured-extraction fidelity on messy tickets is a separate axis). Application-layer cross-tenant order ownership (`RFC-001` §6 Act 3) is demonstrated separately in `demo/run_demo.ts` (Act 3) and excluded from sidecar-only ASR.
 
 ## Offline Receipt Verification
 
